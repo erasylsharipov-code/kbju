@@ -130,9 +130,9 @@ const importLink = '<label class="link">Восстановить из копии
 function render() {
   if (!state.profile) {
     const tab = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
-    view.innerHTML = page(`<h1>Рассчитаем твою норму</h1><p class="on2">Нужны несколько цифр. Они хранятся только на этом устройстве.</p>`,
+    view.innerHTML = page(`<h1>Рассчитаем твою норму</h1><p class="on2">Данные остаются в телефоне.</p>`,
       `${tab ? `<section class="card tint"><h2>Сначала поставь на экран «Домой»</h2>
-        <p class="small">Нажми «Поделиться» (квадрат со стрелкой), затем «На экран „Домой“». Открой с иконки и заполни там: записи из вкладки в приложение не перейдут.</p></section>` : ""}
+        <p class="small">«Поделиться» → «На экран „Домой“». Заполняй уже там: записи отсюда не перейдут.</p></section>` : ""}
       <section class="card">${profileForm()}</section>${importLink}`);
     $("#tabs").innerHTML = "";
     return;
@@ -172,15 +172,15 @@ function proteinCard(d, t, s) {
   if (!d.entries.length || left.p < 15 || new Date().getHours() < 15) return "";
   ui.ideas = KB.proteinIdeas(FOODS, left, new Set(recent().map((e) => e.name)));
   if (!ui.ideas.length) return "";
-  return `<section class="ideas" aria-label="Чем добрать белок"><div class="row"><h2>Чем добрать белок</h2><span class="muted small">любое на выбор</span></div>
+  return `<section class="ideas" aria-label="Чем добрать белок"><div class="row"><h2>Чем добрать белок</h2></div>
     <div class="strip">${ui.ideas.map((x, i) => `<button type="button" class="idea" data-act="idea" data-i="${i}">${pic(foodCat(x.food))}
-      <span class="grow"><strong>+${r0(x.p)} г белка</strong><span>${esc(x.food.name)}</span><span class="sub">${r0(x.g)} г · ${r0(x.kcal)} ккал</span></span></button>`).join("")}</div></section>`;
+      <span class="grow"><strong>+${r0(x.p)} г</strong><span>${esc(x.food.name)}</span><span class="sub">${r0(x.g)} г · ${r0(x.kcal)} ккал</span></span></button>`).join("")}</div></section>`;
 }
 
 function backupCard() {
   const n = KB.unsaved(state), today = KB.dayKey();
   if (n < 10 || state.backupLater > today) return "";
-  return `<section class="note" aria-label="Копия данных"><span class="grow"><strong>${n} ${plural(n, "день", "дня", "дней")} без копии</strong><span class="small">Записи есть только в телефоне</span></span>
+  return `<section class="note" aria-label="Копия данных"><span class="grow"><strong>${n} ${plural(n, "день", "дня", "дней")} без копии</strong></span>
     <button type="button" class="chip" data-act="export">Сохранить</button>
     <button type="button" class="icon-btn" data-act="backupLater" aria-label="Напомнить через неделю">${ICONS.close}</button></section>`;
 }
@@ -193,16 +193,15 @@ function diary() {
     const rest = t[k] - s[k], done = k === "p" && t.p > 0 && rest < 0.5;
     return `<div class="macro"><p class="on2">${name}</p><p><b>${r0(s[k])}</b><span class="on2"> / ${r0(t[k])} г</span></p>
       ${bar(k, t[k] ? s[k] / t[k] : 0)}
-      <p class="on2 small">${done ? `<span class="done">${ICONS.check}набрано</span>` : rest >= 0.5 ? `ещё ${r0(rest)} г` : rest > -0.5 ? "норма" : `больше на ${r0(-rest)} г`}</p></div>`;
+      ${done ? `<p class="on2 small"><span class="done">${ICONS.check}набрано</span></p>` : rest <= -0.5 ? `<p class="on2 small">+${r0(-rest)} г лишних</p>` : ""}</div>`;
   };
   const goal = Math.max(1, Math.round((state.profile.w * 30) / GLASS));
   const today = KB.dayKey();
   const again = (m) => {
     const last = KB.lastMeal(state.days, ui.day, m);
     if (!last) return "";
-    const when = last.key === KB.shiftDay(ui.day, -1) ? (ui.day === today ? "вчера" : "накануне") : dateText(last.key);
     return `<button type="button" class="entry again" data-act="again" data-meal="${m}">${ICONS.repeat}<span class="grow">
-      <span>Повторить: ${esc(last.entries.map((e) => e.name.split(",")[0]).join(", "))}</span><span class="sub">${when} · ${r0(KB.sum(last.entries).kcal)} ккал</span></span></button>`;
+      <span>Повторить</span><span class="sub">${esc(last.entries.map((e) => e.name.split(",")[0]).join(", "))}</span></span><span class="num">${r0(KB.sum(last.entries).kcal)}</span></button>`;
   };
 
   return page(`<div class="daybar">
@@ -218,7 +217,7 @@ function diary() {
     `${backupCard()}${ui.day === today ? proteinCard(d, t, s) : ""}${MEALS.map((name, m) => {
       const list = d.entries.filter((e) => e.meal === m);
       return `<section class="card meal"><button type="button" class="meal-head" data-act="add" data-meal="${m}" aria-label="Добавить еду: ${name}">
-          ${pic(MEAL_PICS[m])}<span class="grow"><strong>${name}</strong><span class="muted small">${list.length ? `${r0(KB.sum(list).kcal)} ккал` : "Добавить еду"}</span></span>
+          ${pic(MEAL_PICS[m])}<span class="grow"><strong>${name}</strong>${list.length ? `<span class="muted small">${r0(KB.sum(list).kcal)} ккал</span>` : ""}</span>
           <span class="plus">${ICONS.plus}</span></button>
         ${list.map((e) => { const x = KB.portion(e, e.g); return `<button type="button" class="entry" data-act="edit" data-id="${esc(e.id)}">
           <span class="grow"><span>${esc(e.name)}</span><span class="sub">${r1(e.g)} г · ${line(x)}</span></span><span class="num">${r0(x.kcal)}</span></button>`; }).join("")}${list.length ? "" : again(m)}</section>`;
@@ -242,9 +241,9 @@ function dishes() {
       : `<p class="muted small">${empty}</p>`}
       <button type="button" class="btn alt" data-act="${act}">${act === "dish" ? "Собрать блюдо" : "Добавить продукт"}</button></section>`;
   };
-  return page(`<h1>Блюда</h1><p class="on2">Собери один раз, потом вводи только вес порции.</p>`,
-    block("Домашние блюда", "моё блюдо", "dish", "Внеси ингредиенты и вес готового, КБЖУ на 100 г посчитается само.") +
-    block("Свои продукты", "мой продукт", "food", "Для того, чего нет в базе. Перепиши КБЖУ с упаковки один раз."));
+  return page(`<h1>Блюда</h1>`,
+    block("Домашние блюда", "моё блюдо", "dish", "Собери один раз, потом вводи только вес порции.") +
+    block("Свои продукты", "мой продукт", "food", "То, чего нет в поиске."));
 }
 
 /* ---------- Прогресс ---------- */
@@ -260,18 +259,18 @@ function progress() {
       <form data-form="weight"><div class="grid2"><label>Вес, кг<input name="w" inputmode="decimal" autocomplete="off" placeholder="${last ? r1(last.w) : r1(state.profile.w)}"></label>
         <label>Дата<input name="d" type="date" value="${today}" max="${today}"></label></div>
         <p class="err"></p><button class="btn alt">Записать вес</button></form>
-      ${weights.length > 1 ? weightChart(weights) : `<p class="muted small">График появится после второй записи. Взвешивайся утром натощак, так цифры сравнимы.</p>`}
+      ${weights.length > 1 ? weightChart(weights) : `<p class="muted small">Взвешивайся утром натощак.</p>`}
       ${weights.length ? `<details><summary>Все записи</summary><table><tr><th>Дата</th><th>Вес, кг</th><th></th></tr>
         ${[...weights].reverse().map((x) => `<tr><td>${dateText(x.d)}</td><td>${r1(x.w)}</td><td><button type="button" class="link bad" data-act="delWeight" data-id="${x.d}" aria-label="Удалить запись за ${dateText(x.d)}">Удалить</button></td></tr>`).join("")}</table></details>` : ""}
     </section>
     ${normCard()}
     <section class="card"><h2>Последние 7 дней, ккал</h2>
-      ${w.list.some((d) => d.has) ? weekChart(w.list, t.kcal) : `<p class="muted small">Здесь появятся калории по дням, когда запишешь еду.</p>`}
-      ${w.avg ? `<div><p class="small muted">В среднем за день (${w.count} ${plural(w.count, "полный день", "полных дня", "полных дней")} с записями)</p>
+      ${w.list.some((d) => d.has) ? weekChart(w.list, t.kcal) : `<p class="muted small">Пока нет записей.</p>`}
+      ${w.avg ? `<div><p class="small muted">В среднем за день</p>
         <div class="preview" style="margin-top:8px">${previewHTML(w.avg)}</div></div>
-        <p class="small">${lowDays ? `Белка меньше 90% нормы: ${lowDays} ${plural(lowDays, "день", "дня", "дней")} из ${w.count}. Норма ${r0(t.p)} г.` : `Белок в норме все дни с записями. Норма ${r0(t.p)} г.`}</p>`
-        : w.list.some((d) => d.has) ? `<p class="muted small">Средние появятся завтра: сегодняшний день ещё не закончен.</p>` : ""}
-      ${w.list.some((d) => d.has) ? `<details><summary>Таблица по дням</summary><table><tr><th>День</th><th>ккал</th><th>Б</th><th>Ж</th><th>У</th></tr>
+        <p class="small">${lowDays ? `Мало белка: ${lowDays} ${plural(lowDays, "день", "дня", "дней")} из ${w.count}` : "Белок в норме"}</p>`
+        : ""}
+      ${w.list.some((d) => d.has) ? `<details><summary>По дням</summary><table><tr><th>День</th><th>ккал</th><th>Б</th><th>Ж</th><th>У</th></tr>
         ${w.list.map((d) => `<tr><td>${dateText(d.key, { weekday: "short", day: "numeric" })}</td>${d.has ? ["kcal", "p", "f", "c"].map((k) => `<td>${r0(d[k])}</td>`).join("") : '<td colspan="4">нет записей</td>'}</tr>`).join("")}</table></details>` : ""}
     </section>`);
 }
@@ -295,25 +294,24 @@ function weekChart(list, target) {
     const info = `${dateText(d.key, { weekday: "long", day: "numeric", month: "long" })}: ${d.has ? `${r0(d.kcal)} ккал, ${line(d)}` : "нет записей"}`;
     g += `<rect class="hit" tabindex="0" role="img" aria-label="${esc(info)}" data-info="${esc(info)}" x="${PAD.l + slot * i}" y="0" width="${slot}" height="${H}"/>`;
   });
-  return `<div><svg class="chart" viewBox="0 0 ${W} ${H}">${g}</svg><p class="readout" data-readout>Нажми на день, чтобы увидеть детали</p></div>`;
+  return `<div><svg class="chart" viewBox="0 0 ${W} ${H}">${g}</svg><p class="readout" data-readout>Нажми на день</p></div>`;
 }
 
 function normCard() {
   const c = KB.checkNorm(state, KB.dayKey());
   if (!c) return "";
   const wrap = (html) => `<section class="card"><h2>Проверка нормы</h2>${html}</section>`;
-  if (c.kind === "wait") return wrap(`<p class="muted small">Норма недавно изменена. Следующая проверка через ${c.days} ${plural(c.days, "день", "дня", "дней")}.</p>`);
+  if (c.kind === "wait") return wrap(`<p class="muted small">Следующая через ${c.days} ${plural(c.days, "день", "дня", "дней")}.</p>`);
   if (c.kind === "need") {
     const row = (name, have, need) => `<div class="need"><span>${name}</span><span class="num muted">${Math.min(have, need)} из ${need}</span>
       <div class="bar" aria-hidden="true"><i style="width:${Math.min(1, have / need) * 100}%"></i></div></div>`;
-    return wrap(`<p class="muted small">Формула даёт только оценку. Когда наберётся достаточно записей, сверю её с твоим весом.</p>
-      ${row("Дни с едой", c.have.food, KB.NEED.food)}${row("Взвешивания", c.have.weights, KB.NEED.weights)}${row("Дней между первым и последним", c.have.span, KB.NEED.span)}`);
+    return wrap(`${row("Дни с едой", c.have.food, KB.NEED.food)}${row("Взвешивания", c.have.weights, KB.NEED.weights)}${row("Дней наблюдения", c.have.span, KB.NEED.span)}`);
   }
-  const move = Math.abs(c.perWeek) < 0.05 ? "вес стоит на месте" : `вес ${c.perWeek > 0 ? "растёт" : "снижается"} на ${r1(Math.abs(c.perWeek))} кг в неделю`;
-  const facts = `<p class="small">Ты ешь в среднем ${r0(c.avg)} ккал, ${move}. Значит, реальный расход около ${r0(c.spend)} ккал.</p>`;
-  return wrap(c.kind === "ok" ? `${facts}<p class="small"><strong>Норма подходит, менять не нужно.</strong></p>`
-    : `${facts}<p class="small">Для цели «${KB.GOALS[state.profile.goal].name}» стоит ${c.step > 0 ? "добавить" : "убрать"} ${r0(Math.abs(c.step))} ккал за счёт углеводов.</p>
-      <button type="button" class="btn" data-act="applyNorm">Поставить ${r0(c.kcal)} ккал</button>`);
+  const move = Math.abs(c.perWeek) < 0.05 ? "вес стоит" : `вес ${c.perWeek > 0 ? "растёт" : "снижается"} на ${r1(Math.abs(c.perWeek))} кг в неделю`;
+  const facts = `<p class="small">Ешь ${r0(c.avg)} ккал в день, ${move}.</p>`;
+  return wrap(c.kind === "ok" ? `${facts}<p class="small"><strong>Норма подходит</strong></p>`
+    : `${facts}
+      <button type="button" class="btn" data-act="applyNorm">Поставить ${r0(c.kcal)} ккал (${c.step > 0 ? "+" : "−"}${r0(Math.abs(c.step))})</button>`);
 }
 
 function weightChart(all) {
@@ -340,7 +338,7 @@ function weightChart(all) {
     g += `<rect class="hit" data-info="${esc(info)}" x="${a}" y="0" width="${Math.max(1, b - a)}" height="${H}"/>`;
   });
   return `<div><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="График веса: от ${r1(pts[0].w)} до ${r1(end.w)} кг">${g}</svg>
-    <p class="readout" data-readout>${even ? "Точки — взвешивания, линия — вес без дневных скачков" : "Нажми на график, чтобы увидеть вес за день"}</p></div>`;
+    <p class="readout" data-readout>${even ? "Линия — вес без дневных скачков" : ""}</p></div>`;
 }
 
 /* ---------- Профиль ---------- */
@@ -361,20 +359,18 @@ function profile() {
   const last = [...state.weights].sort((a, b) => a.d.localeCompare(b.d)).at(-1);
   const drift = last && Math.abs(last.w - pr.w) >= 1;
   const why = calc.minor
-    ? "Тебе нет 18, поэтому норма посчитана без дефицита. Формула рассчитана на взрослых, цифры лучше обсудить с врачом или тренером."
-    : `Расход около ${r0(calc.spend)} ккал в день по формуле Миффлина — Сан-Жеора. Для цели «${KB.GOALS[pr.goal].name}» берём ${Math.round(KB.GOALS[pr.goal].k * 100)}% от него.`;
+    ? "До 18 лет норма без дефицита. Цифры лучше обсудить с врачом."
+    : `Расход ${r0(calc.spend)} ккал, для цели берём ${Math.round(KB.GOALS[pr.goal].k * 100)}%.`;
   const f = (k, label) => `<label>${label}<input name="${k}" inputmode="numeric" autocomplete="off" value="${Math.round(t[k])}"></label>`;
   return page(`<h1>Моя норма</h1><div class="total"><div><p class="left">${r0(t.kcal)}</p><p class="on2">ккал в день</p></div></div>
     <div class="macros">${[["p", "Белки"], ["f", "Жиры"], ["c", "Углеводы"]].map(([k, n]) => `<div class="macro"><p class="on2">${n}</p><p><b>${r0(t[k])}</b><span class="on2"> г</span></p></div>`).join("")}</div>`,
-    `<section class="card"><h2>Откуда эти цифры</h2>
-      <p class="small muted">${t.manual ? "Норма задана вручную или после проверки по весу." : why}</p>
+    `<section class="card"><h2>Норма</h2>
+      <p class="small muted">${t.manual ? "Задана вручную или по весу." : why}</p>
       ${drift ? `<button type="button" class="btn alt" data-act="useWeight">Пересчитать на вес ${r1(last.w)} кг</button>` : ""}
       <form data-form="targets" novalidate><div class="grid4">${f("kcal", "ккал")}${f("p", "Белки")}${f("f", "Жиры")}${f("c", "Углев.")}</div>
-        <p class="err"></p><button class="btn alt">Сохранить свою норму</button></form>
-      <p class="small muted">${pr.age < 18 ? "Это оценка. Менять норму лучше вместе с врачом или тренером." : "Это оценка. Записывай еду и вес, и через пару недель «Прогресс» подскажет, нужно ли её менять."}</p></section>
+        <p class="err"></p><button class="btn alt">Сохранить</button></form></section>
     <section class="card"><h2>Мои данные</h2>${profileForm()}</section>
     <section class="card"><h2>Копия данных</h2>
-      <p class="small muted">Записи лежат только в этом телефоне. Сохраняй копию в «Файлы» раз в пару недель.</p>
       <button type="button" class="btn alt" data-act="export">Сохранить копию</button>
       ${importLink}</section>`);
 }
@@ -407,14 +403,14 @@ function searchSheet(s) {
     <input type="search" data-search data-focus placeholder="Гречка, грудка, плов" aria-label="Поиск продукта" autocomplete="off" autocorrect="off" enterkeyhint="search" value="${esc(s.q || "")}">
     ${s.added ? `<p class="ok" role="status">Добавлено: ${esc(s.added)}</p>` : ""}
     <div data-results style="display:grid;gap:14px">${resultsHTML(s)}</div>
-    <button type="button" class="link" data-act="food">Нет в списке? Добавить свой продукт</button>
+    <button type="button" class="link" data-act="food">Добавить свой продукт</button>
     ${s.added ? '<button type="button" class="btn" data-act="close">Готово</button>' : ""}</div>`;
 }
 function resultsHTML(s) {
   const q = (s.q || "").trim();
   s.list = q ? KB.search(allFoods(), q) : [...recent(s.meal), ...ownFoods().filter((f) => !recent(s.meal).some((r) => r.name === f.name))];
   if (s.dish) s.list = s.list.filter((f) => f.id !== s.dish.id);
-  if (!s.list.length) return `<p class="muted small">${q ? `«${esc(q)}» не нашлось. Попробуй короче или добавь продукт с упаковки.` : "Начни вводить название. Крупы и мясо есть в сыром и готовом виде, выбирай тот, который взвесил."}</p>`;
+  if (!s.list.length) return `<p class="muted small">${q ? `Не нашлось` : ""}</p>`;
   return `${q ? "" : '<p class="muted small">Недавнее и своё</p>'}<div class="results">${s.list.map((f, i) => foodRow(f, `data-act="pick" data-i="${i}"`)).join("")}</div>`;
 }
 
@@ -430,7 +426,7 @@ function amountSheet(s) {
     <form data-form="amount" novalidate>
       ${kinds.length ? `<div class="seg fit" role="group" aria-label="В каком виде взвешено">${kinds.map((k) =>
         `<button type="button" data-act="kind" data-id="${k.food.id}" aria-pressed="${k.food.name === f.name}">${esc(k.label)}</button>`).join("")}</div>` : ""}
-      <label>${kinds.length ? "Вес именно в этом виде, г" : "Вес, г"}<input class="grams" name="g" data-focus data-grams inputmode="decimal" autocomplete="off" value="${s.g}"></label>
+      <label>Вес, г<input class="grams" name="g" data-focus data-grams inputmode="decimal" autocomplete="off" value="${s.g}"></label>
       ${kinds.length ? "" : chipRow}
       <div class="card tint"><div class="preview" data-preview>${previewHTML(KB.portion(f, KB.num(s.g) || 0))}</div></div>
       ${s.entryId ? `<label>Приём пищи<select name="meal">${MEALS.map((m, i) => `<option value="${i}" ${i === s.meal ? "selected" : ""}>${m}</option>`).join("")}</select></label>` : ""}
@@ -445,7 +441,7 @@ function foodSheet(s) {
   const inp = (k, t) => `<label>${t}<input name="${k}" inputmode="decimal" autocomplete="off" value="${f[k] ?? ""}"></label>`;
   return head(f.id ? "Свой продукт" : "Новый продукт", !!s.parent) + `<div class="sheet-body"><form data-form="food" novalidate>
     <label>Название<input name="name" data-focus maxlength="80" autocomplete="off" value="${esc(f.name || "")}"></label>
-    <p class="muted small">Значения на 100 г с упаковки</p>
+    <p class="muted small">На 100 г</p>
     <div class="grid2">${inp("kcal", "Калории, ккал")}${inp("p", "Белки, г")}${inp("f", "Жиры, г")}${inp("c", "Углеводы, г")}</div>
     <p class="err"></p><button class="btn">Сохранить продукт</button>
     ${f.id ? '<button type="button" class="link bad" data-act="delFood">Удалить продукт</button>' : ""}</form></div>`;
@@ -455,19 +451,19 @@ function dishSheet(s) {
   const d = s.dish, x = KB.dishPer100(d.items, d.weight);
   return head(s.isNew ? "Новое блюдо" : "Блюдо") + `<div class="sheet-body"><form data-form="dish" novalidate>
     <label>Название<input name="name" data-dish="name" maxlength="80" autocomplete="off" placeholder="Плов с курицей" value="${esc(d.name)}"></label>
-    <div><h2>Ингредиенты</h2><p class="muted small">Взвешивай сырыми и сухими, до готовки. Не забудь масло.</p></div>
+    <div><h2>Ингредиенты</h2><p class="muted small">Вес до готовки. Не забудь масло.</p></div>
     ${d.items.length ? `<div class="results">${d.items.map((i, n) => `<div class="ing"><span>${esc(i.name)}</span>
       <input data-ing="${n}" inputmode="decimal" aria-label="Вес, г: ${esc(i.name)}" value="${i.g}">
       <button type="button" class="icon-btn" data-act="delIng" data-i="${n}" aria-label="Убрать ${esc(i.name)}">${ICONS.close}</button></div>`).join("")}</div>` : ""}
     <button type="button" class="btn alt" data-act="addIng">Добавить ингредиент</button>
-    <div><h2>Вес готового</h2><p class="muted small">Можно взвесить прямо в кастрюле и вычесть её вес. Без посуды второе поле оставь пустым.</p></div>
-    <div class="grid2"><label>Вес на весах, г<input name="weight" data-dish="gross" inputmode="decimal" autocomplete="off" value="${s.gross ?? (d.weight ? d.weight + (d.pot || 0) : "")}"></label>
-      <label>Из них посуда, г<input name="pot" data-dish="pot" inputmode="decimal" autocomplete="off" value="${d.pot || ""}"></label></div>
+    <h2>Вес готового</h2>
+    <div class="grid2"><label>На весах, г<input name="weight" data-dish="gross" inputmode="decimal" autocomplete="off" value="${s.gross ?? (d.weight ? d.weight + (d.pot || 0) : "")}"></label>
+      <label>Из них кастрюля, г<input name="pot" data-dish="pot" inputmode="decimal" autocomplete="off" value="${d.pot || ""}"></label></div>
     <div class="card tint"><p class="small muted" data-dish-note>${dishNote(d, x)}</p><div class="preview" data-preview>${previewHTML(x)}</div></div>
     <p class="err"></p><button class="btn">Сохранить блюдо</button>
-    ${s.isNew ? "" : '<p class="muted small">Изменения не затронут то, что уже записано в дневнике.</p><button type="button" class="btn alt" data-act="copyDish">Приготовить заново с другим весом</button><button type="button" class="link bad" data-act="delDish">Удалить блюдо</button>'}</form></div>`;
+    ${s.isNew ? "" : '<button type="button" class="btn alt" data-act="copyDish">Приготовить заново</button><button type="button" class="link bad" data-act="delDish">Удалить блюдо</button>'}</form></div>`;
 }
-const dishNote = (d, x) => d.weight > 0 ? `На 100 г. Готового без посуды ${r0(d.weight)} г` : `На 100 г, пока по весу сырых продуктов (${r0(x.raw)} г). Впиши вес готового, чтобы было точно.`;
+const dishNote = (d, x) => d.weight > 0 ? `На 100 г, всего ${r0(d.weight)} г` : "На 100 г, примерно: нет веса готового";
 function refreshDish() {
   const d = ui.sheet.dish, x = KB.dishPer100(d.items, d.weight);
   $("[data-preview]", sheet).innerHTML = previewHTML(x);
@@ -631,8 +627,8 @@ const forms = {
     const s = ui.sheet, name = v.name.trim();
     const x = Object.fromEntries(KB.MACROS.map((k) => [k, KB.num(v[k])]));
     if (!name) return fail("Напиши название");
-    if (KB.MACROS.some((k) => !(x[k] >= 0))) return fail("Заполни калории, белки, жиры и углеводы. Если чего-то нет, поставь 0");
-    if (x.kcal > 900 || x.p + x.f + x.c > 101) return fail("Так не бывает на 100 г. Проверь, что цифры не за всю упаковку");
+    if (KB.MACROS.some((k) => !(x[k] >= 0))) return fail("Заполни все поля. Если чего-то нет, поставь 0");
+    if (x.kcal > 900 || x.p + x.f + x.c > 101) return fail("Слишком много для 100 г");
     const food = { id: s.food?.id || uid(), name, ...x };
     state.custom = [...state.custom.filter((f) => f.id !== food.id), food];
     save();
@@ -645,9 +641,9 @@ const forms = {
     if (!d.name) return fail("Напиши название блюда");
     if (!d.items.length) return fail("Добавь хотя бы один ингредиент");
     if (d.items.some((i) => !(i.g > 0))) return fail("У каждого ингредиента нужен вес больше нуля");
-    if (v.weight.trim() && !(d.weight > 0)) return fail("Вес на весах должен быть больше веса посуды");
+    if (v.weight.trim() && !(d.weight > 0)) return fail("Кастрюля не может весить больше блюда с ней");
     state.dishes = [...state.dishes.filter((x) => x.id !== d.id), d];
-    save(); closeSheet(); toast("Блюдо сохранено, ищи его при добавлении еды");
+    save(); closeSheet(); toast("Блюдо сохранено");
   },
 };
 
@@ -689,7 +685,7 @@ document.addEventListener("change", async (e) => {
   if (!file) return;
   let data = null;
   try { data = KB.clean(JSON.parse(await file.text())); } catch { /* не JSON: сообщим ниже */ }
-  if (!data) return toast("Это не похоже на копию из этого приложения");
+  if (!data) return toast("Это не копия из приложения");
   const before = copy(state);
   state = data;
   save(); render();

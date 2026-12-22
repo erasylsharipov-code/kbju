@@ -1,5 +1,5 @@
 // Сначала сеть (чтобы приходили обновления), без сети — сохранённая копия.
-const CACHE = "kbju-v3";
+const CACHE = "kbju-v4";
 const FILES = ["./", "style.css", "foods.js", "calc.js", "app.js", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
 
 self.addEventListener("install", (e) => {
