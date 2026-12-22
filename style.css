@@ -234,3 +234,21 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round
   .macro { font-size: 13px; }
   .macro b { font-size: 18px; }
 }
+
+html:has(dialog[open]) { overflow: hidden; }
+.seg.fit { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.seg.fit button { font-size: 13px; line-height: 1.15; padding: 0 2px; }
+.again { color: var(--brand); font-weight: 550; }
+.again .grow > span:first-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.again svg { width: 20px; height: 20px; flex: none; margin: 0 11px; }
+.need { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 14px; }
+.need .bar { grid-column: 1 / -1; background: var(--soft); }
+.need .bar i { background: var(--brand); }
+.ideas { display: grid; gap: 8px; padding: 4px 0; }
+.ideas > * { min-width: 0; }
+.strip { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }
+.strip::-webkit-scrollbar { display: none; }
+.idea { flex: none; width: 236px; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 20px; background: var(--card); font-size: 14px; }
+.idea strong { font: 650 16px/1.25 var(--round); }
+.note { display: flex; align-items: center; gap: 4px; padding: 8px 4px 8px 16px; border-radius: 20px; background: var(--yellow); color: var(--yellow-ink); }
+.note .chip { background: var(--yellow-ink); color: var(--yellow); }

@@ -81,3 +81,82 @@ test("копия: чужой файл отклоняется, испорченн
   eq.equal(s.days["2026-01-01"].entries[0].kcal, 0);
   eq.equal(s.days["2026-01-01"].entries[0].meal, 3);
 });
+
+test("поиск: разговорные названия и опечатки", () => {
+  const top = (q) => KB.search(FOODS, q)[0]?.name || "";
+  eq.match(top("картошка"), /Картофель/);
+  eq.match(top("гречька"), /Гречка/);
+  eq.match(top("твоорг"), /Творог/);
+  eq.match(top("бнан"), /Банан/);
+  eq.match(top("вареная картошка"), /Картофель, варёный/);
+  eq.equal(KB.search(FOODS, "ыыыыы").length, 0);
+});
+test("сырое и готовое: варианты одного продукта", () => {
+  const v = (n) => KB.variants(FOODS, n).map((x) => x.label);
+  eq.deepEqual(v("Куриная грудка, варёная"), ["сырая", "варёная", "жареная"]);
+  eq.deepEqual(v("Гречка, сухая"), ["сухая", "варёная на воде"]);
+  eq.deepEqual(v("Банан"), []);
+  eq.deepEqual(v("Свинина, вырезка, сырая"), []);
+});
+test("повтор: последний такой же приём пищи за неделю", () => {
+  const e = (meal) => ({ entries: [{ meal }] });
+  const days = { "2026-12-20": e(0), "2026-12-21": e(1), "2026-12-01": e(2) };
+  eq.equal(KB.lastMeal(days, "2026-12-22", 0).key, "2026-12-20");
+  eq.equal(KB.lastMeal(days, "2026-12-22", 1).key, "2026-12-21");
+  eq.equal(KB.lastMeal(days, "2026-12-22", 2), null);
+});
+test("чем добрать белок: влезает в калории, привычное первым", () => {
+  const left = { kcal: 400, p: 40, f: 20, c: 50 };
+  const a = KB.proteinIdeas(FOODS, left, new Set(["Творог 5%"]));
+  eq.equal(a.length, 3);
+  eq.equal(a[0].food.name, "Творог 5%");
+  for (const x of a) eq.ok(x.kcal <= 400 && x.g > 0 && x.p >= 15);
+  eq.equal(KB.proteinIdeas(FOODS, { ...left, kcal: 20 }, new Set()).length, 0);
+});
+// 28 дней: ел kcal, вес менялся на perDay кг в день
+const life = (kcal, perDay, extra = {}) => {
+  const s = { ...KB.EMPTY(), profile: me, targets: { kcal: 2580, p: 150, f: 68, c: 342 }, ...extra };
+  for (let i = 1; i <= 28; i++) {
+    const k = KB.shiftDay("2026-12-22", -i);
+    s.days[k] = { entries: [{ kcal, p: 10, f: 1, c: 1, g: 100, meal: 1 }], water: 0 };
+    if (i % 3 === 0) s.weights.push({ d: k, w: 75 - perDay * i });
+  }
+  return s;
+};
+test("проверка нормы: вес стоит на нормальных калориях", () => {
+  const r = KB.checkNorm(life(2716, 0), "2026-12-22");
+  eq.equal(r.kind, "ok");
+  near(r.spend, 2716, 1);
+});
+test("проверка нормы: худеет слишком быстро — добавить, но не больше 150", () => {
+  const r = KB.checkNorm(life(2580, -0.08), "2026-12-22");
+  eq.equal(r.kind, "change");
+  eq.equal(r.step, 150);
+  eq.equal(KB.checkNorm(life(2580, 0.08), "2026-12-22").step, -150);
+});
+test("проверка нормы: мало данных, недавняя правка, до 18 лет", () => {
+  eq.equal(KB.checkNorm({ ...KB.EMPTY(), profile: me, targets: { kcal: 2580 } }, "2026-12-22").kind, "need");
+  eq.equal(KB.checkNorm(life(2580, -0.08, { normAt: "2026-12-15" }), "2026-12-22").days, 7);
+  eq.equal(KB.checkNorm(life(2580, 0, { profile: { ...me, age: 16 } }), "2026-12-22"), null);
+});
+test("сглаженный вес не прыгает за одним взвешиванием", () => {
+  const s = KB.smooth([{ d: "2026-12-01", w: 75 }, { d: "2026-12-02", w: 77 }]);
+  eq.ok(s[1].s > 75 && s[1].s < 75.5);
+});
+test("копия: дни без копии и новые поля сохраняются", () => {
+  const s = life(2000, 0);
+  eq.equal(KB.unsaved(s), 28);
+  eq.equal(KB.unsaved({ ...s, backupAt: "2026-12-16" }), 5);
+  const back = KB.clean(JSON.parse(JSON.stringify({ ...s, backupAt: "2026-12-16", normAt: "2026-12-10", dishes: [{ id: "a", name: "Плов", weight: 1400, pot: 900, items: [] }] })));
+  eq.equal(back.backupAt, "2026-12-16");
+  eq.equal(back.normAt, "2026-12-10");
+  eq.equal(back.dishes[0].pot, 900);
+});
+test("пересчёт на новый вес сохраняет поправку проверки нормы", () => {
+  const base = KB.targets(me);
+  const s = { ...KB.EMPTY(), profile: me, targets: { ...base, kcal: base.kcal + 150 }, normAt: "2026-12-10" };
+  const plain = KB.targets({ ...me, w: 80 });
+  eq.equal(KB.reweigh(s, 80).kcal, plain.kcal + 150);
+  eq.equal(KB.reweigh(s, 80).p, plain.p);
+  eq.equal(KB.reweigh({ ...s, normAt: "" }, 80).kcal, plain.kcal);
+});
