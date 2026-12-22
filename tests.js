@@ -58,6 +58,14 @@ test("средние за неделю не включают сегодня и �
   eq.equal(w.count, 2);
   eq.equal(w.avg.kcal, 1500);
 });
+test("серия дней с записями", () => {
+  const d = { entries: [{}] };
+  const days = { "2026-12-31": d, "2027-01-01": d, "2027-01-02": d, "2026-12-29": d };
+  eq.equal(KB.streak(days, "2027-01-02"), 3);
+  eq.equal(KB.streak(days, "2027-01-03"), 3);
+  eq.equal(KB.streak(days, "2027-01-04"), 0);
+  eq.equal(KB.streak({}, "2027-01-04"), 0);
+});
 test("база: калории сходятся с БЖУ, названия не повторяются", () => {
   eq.equal(new Set(FOODS.map((f) => f.name)).size, FOODS.length);
   for (const f of FOODS) {

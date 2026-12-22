@@ -113,6 +113,14 @@ const KB = (() => {
     return { list, avg, count: done.length, done };
   }
 
+  // Сколько дней подряд есть записи; пустое сегодня серию не обрывает
+  function streak(days, today) {
+    const has = (k) => (days[k]?.entries || []).length > 0;
+    let k = has(today) ? today : shiftDay(today, -1), n = 0;
+    while (has(k)) { n++; k = shiftDay(k, -1); }
+    return n;
+  }
+
   const EMPTY = () => ({ v: 1, profile: null, targets: null, days: {}, custom: [], dishes: [], weights: [] });
 
   // Приводит данные из файла копии к ожидаемому виду; null, если это не наша копия
@@ -153,7 +161,7 @@ const KB = (() => {
     return out;
   }
 
-  return { MACROS, ACTIVITY, GOALS, num, bmr, targets, portion, sum, dishPer100, dayKey, parseDay, shiftDay, search, week, EMPTY, clean };
+  return { MACROS, ACTIVITY, GOALS, num, bmr, targets, portion, sum, dishPer100, dayKey, parseDay, shiftDay, search, week, streak, EMPTY, clean };
 })();
 
 if (typeof module !== "undefined") module.exports = KB;
