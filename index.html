@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Дневник КБЖУ</title>
+  <meta name="description" content="Личный дневник калорий, белков, жиров и углеводов">
+  <meta name="theme-color" content="#EDF0F3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F1316" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="КБЖУ">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="view"></main>
+  <nav id="tabs" aria-label="Разделы"></nav>
+  <dialog id="sheet" aria-label="Окно ввода"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="foods.js"></script>
+  <script src="calc.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
