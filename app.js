@@ -79,7 +79,7 @@ function day(key = ui.day) {
 const ownFoods = () => [
   ...state.dishes.map((d) => {
     const x = KB.dishPer100(d.items, d.weight);
-    return { id: d.id, name: d.name, kcal: x.kcal, p: x.p, f: x.f, c: x.c, cat: "dish", own: "моё блюдо" };
+    return { id: d.id, name: d.name, kcal: x.kcal, p: x.p, f: x.f, c: x.c, cat: "dish", own: "моё блюдо", per: KB.portionSize(d) };
   }),
   ...state.custom.map((f) => ({ ...f, cat: "own", own: "мой продукт" })),
 ];
@@ -87,17 +87,26 @@ const allFoods = () => [...ownFoods(), ...FOODS];
 
 function recent(meal) {
   const all = Object.keys(state.days).sort().reverse().slice(0, 30).flatMap((k) => [...state.days[k].entries].reverse());
-  const seen = new Map();
+  const seen = new Map(), mine = state.dishes.length ? ownFoods() : [];
   for (const e of [...all.filter((x) => x.meal === meal), ...all]) {
-    if (!seen.has(e.name)) seen.set(e.name, { ...e, lastG: e.g });
+    if (!seen.has(e.name)) seen.set(e.name, { ...e, ...mine.find((f) => f.name === e.name), lastG: e.g });
   }
   return [...seen.values()].slice(0, 12);
 }
-const lastGrams = (name) => {
+const lastEntry = (name) => {
   for (const k of Object.keys(state.days).sort().reverse()) {
     const e = state.days[k].entries.findLast((x) => x.name === name);
-    if (e) return e.g;
+    if (e) return e;
   }
+};
+// У блюд, поделённых на порции, в поле вводят порции, у остального — граммы
+const count = (e) => Math.round((e.g / e.per) * 100) / 100;
+const comma = (n) => String(n).replace(".", ",");
+const toGrams = (food, value) => (KB.num(value) || 0) * (food.per || 1);
+const amountText = (e) => {
+  if (!e.per) return `${r1(e.g)} г`;
+  const n = count(e);
+  return `${comma(n)} ${Number.isInteger(n) ? plural(n, "порция", "порции", "порций") : "порции"}`;
 };
 const mealByHour = (h = new Date().getHours()) => (h >= 4 && h < 11 ? 0 : h >= 11 && h < 16 ? 1 : h >= 16 && h < 22 ? 2 : 3);
 
@@ -220,7 +229,7 @@ function diary() {
           ${pic(MEAL_PICS[m])}<span class="grow"><strong>${name}</strong>${list.length ? `<span class="muted small">${r0(KB.sum(list).kcal)} ккал</span>` : ""}</span>
           <span class="plus">${ICONS.plus}</span></button>
         ${list.map((e) => { const x = KB.portion(e, e.g); return `<button type="button" class="entry" data-act="edit" data-id="${esc(e.id)}">
-          <span class="grow"><span>${esc(e.name)}</span><span class="sub">${r1(e.g)} г · ${line(x)}</span></span><span class="num">${r0(x.kcal)}</span></button>`; }).join("")}${list.length ? "" : again(m)}</section>`;
+          <span class="grow"><span>${esc(e.name)}</span><span class="sub">${amountText(e)} · ${line(x)}</span></span><span class="num">${r0(x.kcal)}</span></button>`; }).join("")}${list.length ? "" : again(m)}</section>`;
     }).join("")}
     <section class="card water"><div class="meal-head">${pic("drop").replace("t-yellow", "t-blue")}<span class="grow"><strong>Вода</strong>
       <span class="muted small">${r1((d.water * GLASS) / 1000)} из ${r1((goal * GLASS) / 1000)} л</span></span>
@@ -229,8 +238,8 @@ function diary() {
       <div class="glasses" aria-hidden="true">${Array.from({ length: goal }, (_, i) => `<i class="${i < d.water ? "on" : ""}"></i>`).join("")}</div></section>`);
 }
 
-const foodRow = (f, attrs) => `<button type="button" class="entry" ${attrs}>${pic(foodCat(f))}
-  <span class="grow"><span>${esc(f.name)}</span><span class="sub">${line(f)}</span></span><span class="num kc">${r0(f.kcal)}<span class="sub">на 100 г</span></span></button>`;
+const foodRow = (f, attrs, x = f.per ? KB.portion(f, f.per) : f) => `<button type="button" class="entry" ${attrs}>${pic(foodCat(f))}
+  <span class="grow"><span>${esc(f.name)}</span><span class="sub">${line(x)}</span></span><span class="num kc">${r0(x.kcal)}<span class="sub">${f.per ? "порция" : "на 100 г"}</span></span></button>`;
 
 function dishes() {
   const own = ownFoods();
@@ -416,7 +425,7 @@ function resultsHTML(s) {
 
 function amountSheet(s) {
   const f = s.food;
-  const chips = f.unit
+  const chips = f.per ? [["0,5", "½"], [1, "1"], ["1,5", "1½"], [2, "2"]] : f.unit
     ? [1, 2, 3, 4].map((n) => [n * f.unit, `${n} × ${f.unitName}`])
     : [50, 100, 150, 200, 250, 300].map((n) => [n, `${n} г`]);
   const kinds = KB.variants(FOODS, f.name);
@@ -426,9 +435,9 @@ function amountSheet(s) {
     <form data-form="amount" novalidate>
       ${kinds.length ? `<div class="seg fit" role="group" aria-label="В каком виде взвешено">${kinds.map((k) =>
         `<button type="button" data-act="kind" data-id="${k.food.id}" aria-pressed="${k.food.name === f.name}">${esc(k.label)}</button>`).join("")}</div>` : ""}
-      <label>Вес, г<input class="grams" name="g" data-focus data-grams inputmode="decimal" autocomplete="off" value="${s.g}"></label>
+      <label>${f.per ? "Сколько порций" : "Вес, г"}<input class="grams" name="g" data-focus data-grams inputmode="decimal" autocomplete="off" value="${s.g}"></label>
       ${kinds.length ? "" : chipRow}
-      <div class="card tint"><div class="preview" data-preview>${previewHTML(KB.portion(f, KB.num(s.g) || 0))}</div></div>
+      <div class="card tint"><div class="preview" data-preview>${previewHTML(KB.portion(f, toGrams(f, s.g)))}</div></div>
       ${s.entryId ? `<label>Приём пищи<select name="meal">${MEALS.map((m, i) => `<option value="${i}" ${i === s.meal ? "selected" : ""}>${m}</option>`).join("")}</select></label>` : ""}
       <p class="err"></p><button class="btn">${s.entryId ? "Сохранить" : "Добавить"}</button>
       ${kinds.length ? chipRow : ""}
@@ -448,7 +457,8 @@ function foodSheet(s) {
 }
 
 function dishSheet(s) {
-  const d = s.dish, x = KB.dishPer100(d.items, d.weight);
+  const d = s.dish;
+  s.portioned ??= d.portions > 0;
   return head(s.isNew ? "Новое блюдо" : "Блюдо") + `<div class="sheet-body"><form data-form="dish" novalidate>
     <label>Название<input name="name" data-dish="name" maxlength="80" autocomplete="off" placeholder="Плов с курицей" value="${esc(d.name)}"></label>
     <div><h2>Ингредиенты</h2><p class="muted small">Вес до готовки. Не забудь масло.</p></div>
@@ -456,18 +466,22 @@ function dishSheet(s) {
       <input data-ing="${n}" inputmode="decimal" aria-label="Вес, г: ${esc(i.name)}" value="${i.g}">
       <button type="button" class="icon-btn" data-act="delIng" data-i="${n}" aria-label="Убрать ${esc(i.name)}">${ICONS.close}</button></div>`).join("")}</div>` : ""}
     <button type="button" class="btn alt" data-act="addIng">Добавить ингредиент</button>
-    <h2>Вес готового</h2>
-    <div class="grid2"><label>На весах, г<input name="weight" data-dish="gross" inputmode="decimal" autocomplete="off" value="${s.gross ?? (d.weight ? d.weight + (d.pot || 0) : "")}"></label>
-      <label>Из них кастрюля, г<input name="pot" data-dish="pot" inputmode="decimal" autocomplete="off" value="${d.pot || ""}"></label></div>
-    <div class="card tint"><p class="small muted" data-dish-note>${dishNote(d, x)}</p><div class="preview" data-preview>${previewHTML(x)}</div></div>
+    <div class="seg fit" role="group" aria-label="Как делишь блюдо">${[[1, "На порции"], [0, "По весу"]].map(([v, t]) =>
+      `<button type="button" data-act="split" data-v="${v}" aria-pressed="${!!v === s.portioned}">${t}</button>`).join("")}</div>
+    ${s.portioned ? `<label>Сколько порций<input name="portions" data-dish="portions" inputmode="decimal" autocomplete="off" value="${d.portions ? comma(d.portions) : ""}"></label>` : `<div class="grid2"><label>Готовое на весах, г<input name="weight" data-dish="gross" inputmode="decimal" autocomplete="off" value="${s.gross ?? (d.weight ? d.weight + (d.pot || 0) : "")}"></label>
+      <label>Из них кастрюля, г<input name="pot" data-dish="pot" inputmode="decimal" autocomplete="off" value="${d.pot || ""}"></label></div>`}
+    <div class="card tint"><p class="small muted" data-dish-note>${dishNote(s)}</p><div class="preview" data-preview>${dishPreview(s)}</div></div>
     <p class="err"></p><button class="btn">Сохранить блюдо</button>
     ${s.isNew ? "" : '<button type="button" class="btn alt" data-act="copyDish">Приготовить заново</button><button type="button" class="link bad" data-act="delDish">Удалить блюдо</button>'}</form></div>`;
 }
-const dishNote = (d, x) => d.weight > 0 ? `На 100 г, всего ${r0(d.weight)} г` : "На 100 г, примерно: нет веса готового";
+const dishPreview = ({ dish: d, portioned }) => {
+  const x = KB.dishPer100(d.items, d.weight);
+  return previewHTML(portioned ? KB.portion(x, KB.portionSize(d)) : x);
+};
+const dishNote = ({ dish: d, portioned }) => portioned ? "В одной порции" : d.weight > 0 ? `На 100 г, всего ${r0(d.weight)} г` : "На 100 г, примерно: нет веса готового";
 function refreshDish() {
-  const d = ui.sheet.dish, x = KB.dishPer100(d.items, d.weight);
-  $("[data-preview]", sheet).innerHTML = previewHTML(x);
-  $("[data-dish-note]", sheet).textContent = dishNote(d, x);
+  $("[data-preview]", sheet).innerHTML = dishPreview(ui.sheet);
+  $("[data-dish-note]", sheet).textContent = dishNote(ui.sheet);
 }
 
 /* ---------- Действия ---------- */
@@ -488,12 +502,14 @@ const actions = {
   edit: (b) => {
     const e = day().entries.find((x) => x.id === b.dataset.id);
     const base = FOODS.find((f) => f.name === e.name);
-    openSheet({ type: "amount", food: { ...e, unit: base?.unit, unitName: base?.unitName }, g: e.g, meal: e.meal, entryId: e.id });
+    openSheet({ type: "amount", food: { ...e, unit: base?.unit, unitName: base?.unitName }, g: e.per ? comma(count(e)) : e.g, meal: e.meal, entryId: e.id });
   },
   pick: (b) => {
     const s = ui.sheet, item = s.list[+b.dataset.i], base = FOODS.find((f) => f.name === item.name);
     const food = { ...item, unit: base?.unit, unitName: base?.unitName };
-    openSheet({ type: "amount", food, parent: s, meal: s.meal, dish: s.dish, g: item.lastG || lastGrams(item.name) || food.unit || 100 });
+    const last = lastEntry(item.name);
+    const g = food.per ? comma(last?.per ? count(last) : 1) : item.lastG || last?.g || food.unit || 100;
+    openSheet({ type: "amount", food, parent: s, meal: s.meal, dish: s.dish, g });
     $("[data-grams]", sheet).select();
   },
   kind: (b) => {
@@ -532,7 +548,18 @@ const actions = {
   },
   dish: (b) => {
     const found = state.dishes.find((d) => d.id === b.dataset.id);
-    openSheet({ type: "dish", isNew: !found, dish: found ? copy(found) : { id: uid(), name: "", items: [], weight: 0, pot: 0 } });
+    openSheet({ type: "dish", isNew: !found, dish: found ? copy(found) : { id: uid(), name: "", items: [], weight: 0, pot: 0, portions: 4 } });
+  },
+  // Переключение не теряет то, что уже вписано во втором способе
+  split: (b) => {
+    const s = ui.sheet, d = s.dish, on = b.dataset.v === "1";
+    if (on === s.portioned) return;
+    const next = s.other || { weight: 0, pot: 0, portions: on ? 4 : 0 };
+    s.other = { weight: d.weight, pot: d.pot, portions: d.portions, gross: s.gross };
+    s.gross = next.gross;
+    s.portioned = on;
+    Object.assign(d, { weight: next.weight, pot: next.pot, portions: next.portions });
+    renderSheet();
   },
   addIng: () => openSheet({ type: "search", dish: ui.sheet.dish, parent: ui.sheet }),
   delIng: (b) => { ui.sheet.dish.items.splice(+b.dataset.i, 1); renderSheet(); },
@@ -607,9 +634,9 @@ const forms = {
     save(); render(); toast("Вес записан");
   },
   amount: (v, fail) => {
-    const s = ui.sheet, g = KB.num(v.g);
-    if (!(g > 0 && g <= 5000)) return fail("Введи вес от 1 до 5000 г");
-    const { name, kcal, p, f, c } = s.food;
+    const s = ui.sheet, { name, kcal, p, f, c, per } = s.food, g = toGrams(s.food, v.g);
+    if (per && !(KB.num(v.g) > 0 && KB.num(v.g) <= 20)) return fail("Введи число порций");
+    if (!per && !(g > 0 && g <= 5000)) return fail("Введи вес от 1 до 5000 г");
     if (s.entryId) {
       Object.assign(day().entries.find((e) => e.id === s.entryId), { name, kcal, p, f, c, g, meal: +v.meal });
       save();
@@ -619,9 +646,10 @@ const forms = {
       s.dish.items.push({ id: uid(), name, kcal, p, f, c, g });
       return openSheet(s.parent.parent);
     }
-    day().entries.push({ id: uid(), meal: s.meal, name, kcal, p, f, c, g });
+    const entry = { id: uid(), meal: s.meal, name, kcal, p, f, c, g, ...(per && { per }) };
+    day().entries.push(entry);
     save(); render();
-    openSheet({ type: "search", meal: s.meal, added: `${name}, ${r1(g)} г` });
+    openSheet({ type: "search", meal: s.meal, added: `${name}, ${amountText(entry)}` });
   },
   food: (v, fail) => {
     const s = ui.sheet, name = v.name.trim();
@@ -641,7 +669,8 @@ const forms = {
     if (!d.name) return fail("Напиши название блюда");
     if (!d.items.length) return fail("Добавь хотя бы один ингредиент");
     if (d.items.some((i) => !(i.g > 0))) return fail("У каждого ингредиента нужен вес больше нуля");
-    if (v.weight.trim() && !(d.weight > 0)) return fail("Кастрюля не может весить больше блюда с ней");
+    if (ui.sheet.portioned && !(d.portions > 0 && d.portions <= 50)) return fail("Сколько порций вышло?");
+    if (v.weight?.trim() && !(d.weight > 0)) return fail("Кастрюля не может весить больше блюда с ней");
     state.dishes = [...state.dishes.filter((x) => x.id !== d.id), d];
     save(); closeSheet(); toast("Блюдо сохранено");
   },
@@ -660,8 +689,9 @@ document.addEventListener("submit", (e) => {
 document.addEventListener("input", (e) => {
   const t = e.target, s = ui.sheet;
   if (t.matches("[data-search]")) { s.q = t.value; $("[data-results]", sheet).innerHTML = resultsHTML(s); }
-  else if (t.matches("[data-grams]")) $("[data-preview]", sheet).innerHTML = previewHTML(KB.portion(s.food, KB.num(t.value) || 0));
+  else if (t.matches("[data-grams]")) $("[data-preview]", sheet).innerHTML = previewHTML(KB.portion(s.food, toGrams(s.food, t.value)));
   else if (t.dataset.dish === "name") s.dish.name = t.value;
+  else if (t.dataset.dish === "portions") { s.dish.portions = Math.max(0, KB.num(t.value) || 0); refreshDish(); }
   else if (t.dataset.dish) {
     s.gross = $("[data-dish=gross]", sheet).value;
     s.dish.pot = Math.max(0, KB.num($("[data-dish=pot]", sheet).value) || 0);

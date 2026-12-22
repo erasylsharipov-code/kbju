@@ -70,6 +70,8 @@ const KB = (() => {
     );
     return { ...per100, raw, weight, total };
   }
+  // Сколько граммов в одной порции; 0 — блюдо делят по весу
+  const portionSize = (d) => (d.portions > 0 ? dishPer100(d.items, d.weight).weight / d.portions : 0);
 
   // Локальная дата, а не UTC: иначе ночью записи попадали бы в чужой день
   const dayKey = (d = new Date()) =>
@@ -275,12 +277,12 @@ const KB = (() => {
       if (!isDay(k) || !d || typeof d !== "object") continue;
       out.days[k] = {
         water: Math.round(n(d.water)),
-        entries: arr(d.entries).map((e) => ({ ...food(e), g: n(e.g), meal: Math.min(3, Math.round(n(e.meal))) })),
+        entries: arr(d.entries).map((e) => ({ ...food(e), g: n(e.g), meal: Math.min(3, Math.round(n(e.meal))), ...(n(e.per) > 0 && { per: n(e.per) }) })),
       };
     }
     out.custom = arr(raw.custom).map(food);
     out.dishes = arr(raw.dishes).map((d) => ({
-      id: String(d.id || ""), name: String(d.name || "Блюдо").slice(0, 80), weight: n(d.weight), pot: n(d.pot),
+      id: String(d.id || ""), name: String(d.name || "Блюдо").slice(0, 80), weight: n(d.weight), pot: n(d.pot), portions: n(d.portions),
       items: arr(d.items).map((i) => ({ ...food(i), g: n(i.g) })),
     }));
     out.weights = arr(raw.weights).filter((w) => isDay(w.d) && n(w.w) > 0).map((w) => ({ d: w.d, w: n(w.w) }));
@@ -288,7 +290,7 @@ const KB = (() => {
     return out;
   }
 
-  return { MACROS, ACTIVITY, GOALS, num, bmr, targets, portion, sum, dishPer100, dayKey, parseDay, shiftDay, reweigh, search, variants, lastMeal, proteinIdeas, smooth, NEED, checkNorm, unsaved, week, streak, EMPTY, clean };
+  return { MACROS, ACTIVITY, GOALS, num, bmr, targets, portion, sum, dishPer100, portionSize, dayKey, parseDay, shiftDay, reweigh, search, variants, lastMeal, proteinIdeas, smooth, NEED, checkNorm, unsaved, week, streak, EMPTY, clean };
 })();
 
 if (typeof module !== "undefined") module.exports = KB;

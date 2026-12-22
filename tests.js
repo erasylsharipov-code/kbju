@@ -160,3 +160,15 @@ test("пересчёт на новый вес сохраняет поправк�
   eq.equal(KB.reweigh(s, 80).p, plain.p);
   eq.equal(KB.reweigh({ ...s, normAt: "" }, 80).kcal, plain.kcal);
 });
+test("порции: блюдо делится поровну и сохраняется в копии", () => {
+  const item = { name: "Рис", kcal: 344, p: 6.7, f: 0.7, c: 78.9, g: 400 };
+  const d = { id: "a", name: "Рис", items: [item], weight: 0, pot: 0, portions: 4 };
+  eq.equal(KB.portionSize(d), 100);
+  near(KB.portion(KB.dishPer100(d.items, 0), KB.portionSize(d)).kcal, 344);
+  eq.equal(KB.portionSize({ ...d, portions: 0 }), 0);
+  const s = { ...KB.EMPTY(), dishes: [d], days: { "2026-12-22": { water: 0, entries: [{ ...item, id: "e", meal: 1, g: 100, per: 100 }, { ...item, id: "z", meal: 1 }] } } };
+  const back = KB.clean(JSON.parse(JSON.stringify(s)));
+  eq.equal(back.dishes[0].portions, 4);
+  eq.equal(back.days["2026-12-22"].entries[0].per, 100);
+  eq.equal("per" in back.days["2026-12-22"].entries[1], false);
+});
